@@ -5,10 +5,13 @@ import { artifactsDir, qualityRoot, readConfig, workspaceRoot } from "./config.m
 
 const suites = {
   full: [],
+  web: ["--grep-invert", "@api"],
   smoke: ["--grep", "@smoke"],
   quality: ["--grep", "@quality"],
   performance: ["--grep", "@performance"],
   concurrency: ["--grep", "@concurrency"],
+  security: ["--grep", "@security"],
+  api: ["--grep", "@api"],
 };
 
 function parseArgs(argv) {
@@ -88,10 +91,13 @@ async function writeSummary(config, suite, exitCode) {
       `- Failed: ${stats.failed}`
     );
   }
-  lines.push("", "## Artifacts", "", "- `quality_test/artifacts/playwright-report/index.html`", "- `quality_test/artifacts/results.json`", "- `quality_test/artifacts/junit.xml`");
+  const relativeDir = config.project.artifactsDir;
+  lines.push("", "## Artifacts", "", `- \`${relativeDir}/playwright-report/index.html\``, `- \`${relativeDir}/results.json\``, `- \`${relativeDir}/junit.xml\``);
 
   await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, "quality-summary.md"), `${lines.join("\n")}\n`, "utf8");
+  const content = `${lines.join("\n")}\n`;
+  await writeFile(path.join(dir, "quality-summary.md"), content, "utf8");
+  await writeFile(path.join(dir, `quality-summary-${suite}.md`), content, "utf8");
 }
 
 const config = await readConfig();
@@ -99,7 +105,9 @@ const options = parseArgs(process.argv.slice(2));
 const dir = artifactsDir(config);
 await mkdir(dir, { recursive: true });
 
-const doctorExit = run("node", [path.join(qualityRoot, "scripts", "ensure-runtime.mjs")]);
+const doctorArgs = [path.join(qualityRoot, "scripts", "ensure-runtime.mjs")];
+if (options.suite === "api") doctorArgs.push("--skip-browser");
+const doctorExit = run("node", doctorArgs);
 if (doctorExit !== 0) {
   process.exit(doctorExit);
 }

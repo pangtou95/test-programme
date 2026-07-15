@@ -27,7 +27,7 @@ jobs:
         run: npm ci
 
       - name: Verify package
-        run: npm run pack:check
+        run: npm run verify
 
       - name: Publish to npm
         run: npm publish --access public --provenance

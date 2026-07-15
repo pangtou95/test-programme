@@ -1,6 +1,6 @@
 # Test Programme
 
-`test-programme` 是一个面向真实项目的质量测试工具包，可以用同一套 CLI 管理 Web/浏览器、桌面 App、移动 App、E2E、并发、HTTP 压测、CI 门禁和 npm 发布前校验。
+`test-programme` 是一个面向真实项目的质量测试工具包，可以用同一套 CLI 管理 Web/浏览器、API 合约、桌面 App、移动 App、E2E、并发、HTTP 压测、CI 门禁和 npm 发布前校验。
 
 它不是一个只测试网络连接的小脚本，而是一套可以发布到 npm、复制到其他项目、接入 GitHub Actions 的产品级质量工程模板。
 
@@ -28,6 +28,7 @@ E404 Not Found
 ```bash
 npm install -D test-programme
 npx test-programme init
+npm run quality:validate
 npm run quality:doctor
 npm run quality:system
 ```
@@ -41,6 +42,7 @@ npx quality-test init
 ## 支持的测试对象
 
 - Web / 浏览器：官网、后台、SaaS、H5、仪表盘、管理台。
+- API：状态码、响应时间、响应头、正文与 JSON 路径合约。
 - 桌面 App：Electron、Tauri、原生桌面程序，或任意自定义测试命令。
 - iOS App：Maestro、Detox、Appium、xcodebuild、XcodeBuildMCP，或任意自定义命令。
 - Android App：Maestro、Detox、Appium，或任意自定义命令。
@@ -51,6 +53,7 @@ npx quality-test init
 
 ```bash
 npx test-programme init
+npm run quality:validate
 npm run quality:doctor
 npm run quality:system
 ```
@@ -64,6 +67,7 @@ quality_test/
   playwright.config.ts
   scripts/
   tests/
+    api/
     web/
     app/
   specs/
@@ -75,8 +79,10 @@ quality_test/
 
 ```bash
 test-programme init
+test-programme validate
 test-programme doctor
 test-programme e2e
+test-programme api
 test-programme app
 test-programme load
 test-programme gate
@@ -95,6 +101,54 @@ test-programme summary
 - 横向溢出检测。
 - 基础浏览器性能预算。
 - 多浏览器上下文并发访问。
+- 可配置多页面 smoke test。
+- 可配置 console/request 忽略规则。
+- 可选的安全响应头门禁。
+
+多页面示例：
+
+```json
+{
+  "web": {
+    "pages": [
+      { "name": "home", "path": "/", "requiredText": "Welcome" },
+      { "name": "login", "path": "/login", "requiredText": "Sign in" }
+    ]
+  }
+}
+```
+
+## API 合约门禁
+
+API 测试可以校验成功状态、响应时间、响应头、正文片段和 JSON 路径。请求头与正文支持 `${ENV_NAME}`，适合在 CI 中注入令牌而不把密钥写进仓库。
+
+```json
+{
+  "api": {
+    "enabled": true,
+    "baseURL": "https://api.example.com",
+    "defaultHeaders": {
+      "authorization": "Bearer ${API_TOKEN}"
+    },
+    "endpoints": [
+      {
+        "name": "health",
+        "method": "GET",
+        "path": "/health",
+        "expectedStatuses": [200],
+        "maxDurationMs": 1000,
+        "expect": { "json": { "status": "ok" } }
+      }
+    ]
+  }
+}
+```
+
+运行：
+
+```bash
+test-programme api
+```
 
 ## App 质量门禁
 
@@ -135,13 +189,19 @@ test-programme load
 test-programme load --profile stress
 ```
 
-真实环境压测：
+每次压测会输出整体指标、每个 endpoint 的请求量、成功率、RPS、P95、P99 和状态码分布。endpoint 支持自定义 header、JSON body 与期望状态码。
+
+远程环境压测需要显式确认授权：
 
 ```bash
-LOAD_TEST_BASE_URL=https://your-domain.com test-programme load
+test-programme load --base-url https://staging.example.com --allow-remote
 ```
 
-只对你拥有或明确获准测试的系统运行压测。
+也可以在受控 CI 中设置 `LOAD_TEST_ALLOW_REMOTE=1`。只对你拥有或明确获准测试的系统运行压测。
+
+## 智能系统门禁
+
+`test-programme system` 会读取配置，只运行已经启用的 Web、API、App 和 load 模块；禁用项会明确记录为 `SKIP`。加上 `--fail-fast` 可在首个失败后停止后续门禁。结果同时输出 Markdown 和机器可读的 `quality-system-results.json`。
 
 ## GitHub Actions
 
@@ -160,12 +220,13 @@ quality_test/ci/github-actions-quality-test.yml
 推荐 CI 流程：
 
 ```bash
+npm run quality:validate
 npm run quality:doctor
 npm run quality:system
 npm run quality:summary
 ```
 
-本仓库自带的 `ci.yml` 使用 `package-lock.json` + `npm ci`，保证 GitHub Actions 安装结果可复现。
+本仓库自带的 `ci.yml` 使用 `package-lock.json` + `npm ci`，并运行 CLI、配置、压测统计和初始化集成测试，保证 GitHub Actions 安装结果可复现。
 
 ## npm 发布
 

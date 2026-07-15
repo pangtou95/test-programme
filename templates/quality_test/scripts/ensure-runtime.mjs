@@ -5,6 +5,7 @@ import { readConfig, workspaceRoot } from "./config.mjs";
 
 const require = createRequire(import.meta.url);
 const requiredPackages = ["@playwright/test", "playwright", "@axe-core/playwright"];
+const skipBrowser = process.argv.includes("--skip-browser");
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -54,7 +55,7 @@ async function ensureChromium() {
 
 const config = await readConfig();
 ensurePackages();
-if (config.web?.enabled !== false) {
+if (config.web?.enabled !== false && !skipBrowser) {
   await ensureChromium();
 }
 console.log("[quality-test] Runtime check passed.");

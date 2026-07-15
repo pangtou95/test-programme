@@ -11,6 +11,15 @@
     "serverPort": 3000,
     "reuseExistingServer": true,
     "requiredText": "",
+    "pages": [
+      {
+        "name": "home",
+        "path": "/",
+        "requiredText": ""
+      }
+    ],
+    "ignoreConsolePatterns": [],
+    "ignoreRequestPatterns": [],
     "maxConsoleErrors": 0,
     "maxFailedRequests": 0,
     "maxHorizontalOverflowPx": 2,
@@ -18,7 +27,36 @@
       "domContentLoadedMs": 8000,
       "loadCompleteMs": 12000,
       "resourceCount": 120
+    },
+    "securityHeaders": {
+      "enabled": false,
+      "required": [
+        "content-security-policy",
+        "x-content-type-options",
+        "referrer-policy"
+      ]
     }
+  },
+  "api": {
+    "enabled": false,
+    "baseURL": "http://127.0.0.1:3000",
+    "defaultHeaders": {},
+    "endpoints": [
+      {
+        "name": "health",
+        "method": "GET",
+        "path": "/api/health",
+        "expectedStatuses": [
+          200
+        ],
+        "maxDurationMs": 1500,
+        "expect": {
+          "json": {
+            "status": "ok"
+          }
+        }
+      }
+    ]
   },
   "app": {
     "enabled": false,
@@ -56,6 +94,7 @@
     ]
   },
   "load": {
+    "enabled": true,
     "baseUrl": "http://127.0.0.1:3000",
     "startCommand": "",
     "serverPort": 3000,
@@ -65,7 +104,11 @@
         "name": "home",
         "method": "GET",
         "path": "/",
-        "weight": 5
+        "weight": 5,
+        "headers": {},
+        "expectedStatuses": [
+          200
+        ]
       }
     ],
     "profiles": {
@@ -76,6 +119,7 @@
         "requestTimeoutMs": 5000,
         "thresholds": {
           "minRequests": 40,
+          "minRps": 1,
           "successRate": 0.99,
           "p95Ms": 1000,
           "p99Ms": 2500,
@@ -89,6 +133,7 @@
         "requestTimeoutMs": 8000,
         "thresholds": {
           "minRequests": 300,
+          "minRps": 5,
           "successRate": 0.98,
           "p95Ms": 1500,
           "p99Ms": 3500,
@@ -96,5 +141,8 @@
         }
       }
     }
+  },
+  "system": {
+    "failFast": false
   }
 }

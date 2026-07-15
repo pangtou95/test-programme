@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { readQualityConfig } from "../config";
+import { matchesPattern, readQualityConfig } from "../config";
 
 test.describe("Web Quality", () => {
   test("@quality has no serious accessibility, runtime, or layout regressions", async ({ page }, testInfo) => {
@@ -11,12 +11,15 @@ test.describe("Web Quality", () => {
     const failedRequests: string[] = [];
 
     page.on("console", (message) => {
-      if (message.type() === "error") {
+      if (message.type() === "error" && !matchesPattern(message.text(), config.web.ignoreConsolePatterns)) {
         consoleErrors.push(message.text());
       }
     });
     page.on("requestfailed", (request) => {
-      failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText || "unknown"}`);
+      const failure = `${request.method()} ${request.url()} :: ${request.failure()?.errorText || "unknown"}`;
+      if (!matchesPattern(failure, config.web.ignoreRequestPatterns)) {
+        failedRequests.push(failure);
+      }
     });
 
     await page.goto("/");
