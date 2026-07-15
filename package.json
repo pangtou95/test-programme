@@ -1,8 +1,11 @@
 {
   "name": "test-programme",
-  "version": "0.1.0",
-  "description": "A product-grade quality engineering toolkit for Web, browser, desktop app, mobile app, E2E, concurrency, load testing, and CI release gates.",
+  "version": "0.2.0",
+  "description": "A product-grade quality toolkit for Web, API contracts, apps, E2E, concurrency, load testing, and CI release gates.",
   "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
   "bin": {
     "test-programme": "./bin/quality-test.mjs",
     "quality-test": "./bin/quality-test.mjs"
@@ -20,16 +23,18 @@
     "src",
     "templates",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
     "pack:check": "npm pack --dry-run",
     "cli:help": "node ./bin/quality-test.mjs --help",
-    "verify": "npm run cli:help && npm run pack:check",
-    "test": "node ./bin/quality-test.mjs --help"
+    "verify": "npm test && npm run cli:help && npm run pack:check",
+    "test": "node --test test/*.test.mjs"
   },
   "keywords": [
     "playwright",
+    "api-contract-testing",
     "e2e",
     "quality-gate",
     "load-test",

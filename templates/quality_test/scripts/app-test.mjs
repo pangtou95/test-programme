@@ -12,6 +12,12 @@ async function runStep(target, key) {
   return { step: key, command, exitCode: result.exitCode, skipped: false };
 }
 
+function selectedTarget(argv) {
+  const index = argv.findIndex((arg) => arg === "--target" || arg.startsWith("--target="));
+  if (index < 0) return "";
+  return argv[index].includes("=") ? argv[index].split("=").slice(1).join("=") : argv[index + 1] || "";
+}
+
 const config = await readConfig();
 const dir = artifactsDir(config);
 await mkdir(dir, { recursive: true });
@@ -23,8 +29,17 @@ if (!config.app?.enabled) {
   process.exit(0);
 }
 
+const requestedTarget = selectedTarget(process.argv.slice(2));
+const targets = requestedTarget
+  ? (config.app.targets || []).filter((target) => target.name === requestedTarget)
+  : config.app.targets || [];
+if (requestedTarget && targets.length === 0) {
+  console.error(`[quality-test] Unknown app target "${requestedTarget}".`);
+  process.exit(1);
+}
+
 const targetResults = [];
-for (const target of config.app.targets || []) {
+for (const target of targets) {
   const steps = [];
   for (const key of ["doctorCommand", "installCommand", "startCommand", "testCommand"]) {
     const result = await runStep(target, key);

@@ -17,16 +17,19 @@ const help = `test-programme
 
 Usage:
   test-programme init [--dir quality_test] [--force]
+  test-programme validate [--root quality_test]
   test-programme doctor [--root quality_test]
-  test-programme e2e [--root quality_test] [-- ...playwright args]
-  test-programme load [--root quality_test] [--profile smoke|stress]
-  test-programme app [--root quality_test]
-  test-programme gate [--root quality_test]
-  test-programme system [--root quality_test]
+  test-programme e2e [--root quality_test] [--suite full|web|smoke|quality|performance|concurrency|security|api] [-- ...playwright args]
+  test-programme api [--root quality_test] [-- ...playwright args]
+  test-programme load [--root quality_test] [--profile smoke|stress] [--base-url URL] [--concurrency N] [--duration N] [--allow-remote]
+  test-programme app [--root quality_test] [--target NAME]
+  test-programme gate [--root quality_test] [--suite NAME]
+  test-programme system [--root quality_test] [--fail-fast]
   test-programme summary [--root quality_test]
 
 Examples:
   npx test-programme init
+  npx test-programme validate
   npx test-programme doctor
   npx test-programme system
 `;
@@ -40,6 +43,13 @@ function parseArgs(argv) {
     dir: "quality_test",
     force: false,
     profile: "smoke",
+    suite: "full",
+    baseUrl: "",
+    concurrency: 0,
+    duration: 0,
+    allowRemote: false,
+    failFast: false,
+    target: "",
     passthrough: [],
   };
 
@@ -53,6 +63,10 @@ function parseArgs(argv) {
       parsed.command = "help";
     } else if (arg === "--force") {
       parsed.force = true;
+    } else if (arg === "--allow-remote") {
+      parsed.allowRemote = true;
+    } else if (arg === "--fail-fast") {
+      parsed.failFast = true;
     } else if (arg === "--root") {
       parsed.root = rest[index + 1] || parsed.root;
       index += 1;
@@ -70,6 +84,31 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith("--profile=")) {
       parsed.profile = arg.slice("--profile=".length);
+    } else if (arg === "--suite") {
+      parsed.suite = rest[index + 1] || parsed.suite;
+      index += 1;
+    } else if (arg.startsWith("--suite=")) {
+      parsed.suite = arg.slice("--suite=".length);
+    } else if (arg === "--base-url") {
+      parsed.baseUrl = rest[index + 1] || parsed.baseUrl;
+      index += 1;
+    } else if (arg.startsWith("--base-url=")) {
+      parsed.baseUrl = arg.slice("--base-url=".length);
+    } else if (arg === "--concurrency") {
+      parsed.concurrency = Number(rest[index + 1] || 0);
+      index += 1;
+    } else if (arg.startsWith("--concurrency=")) {
+      parsed.concurrency = Number(arg.slice("--concurrency=".length));
+    } else if (arg === "--duration") {
+      parsed.duration = Number(rest[index + 1] || 0);
+      index += 1;
+    } else if (arg.startsWith("--duration=")) {
+      parsed.duration = Number(arg.slice("--duration=".length));
+    } else if (arg === "--target") {
+      parsed.target = rest[index + 1] || parsed.target;
+      index += 1;
+    } else if (arg.startsWith("--target=")) {
+      parsed.target = arg.slice("--target=".length);
     }
   }
 
@@ -105,13 +144,20 @@ async function initProject(options) {
     errorOnExist: !options.force,
   });
 
+  const qualityConfigPath = path.join(targetDir, "quality-test.config.json");
+  const qualityConfig = JSON.parse(await readFile(qualityConfigPath, "utf8"));
+  qualityConfig.project.artifactsDir = path.join(options.dir, "artifacts");
+  await writeFile(qualityConfigPath, `${JSON.stringify(qualityConfig, null, 2)}\n`, "utf8");
+
   const packageJsonPath = path.resolve(cwd, "package.json");
   if (existsSync(packageJsonPath)) {
     const packageJson = JSON.parse(await readFile(packageJsonPath, "utf8"));
     packageJson.scripts = {
       ...packageJson.scripts,
       "quality:doctor": `test-programme doctor --root ${options.dir}`,
+      "quality:validate": `test-programme validate --root ${options.dir}`,
       "quality:e2e": `test-programme e2e --root ${options.dir}`,
+      "quality:api": `test-programme api --root ${options.dir}`,
       "quality:load": `test-programme load --root ${options.dir}`,
       "quality:app": `test-programme app --root ${options.dir}`,
       "quality:gate": `test-programme gate --root ${options.dir}`,
@@ -134,18 +180,27 @@ if (options.command === "help") {
   console.log(help);
 } else if (options.command === "init") {
   await initProject(options);
+} else if (options.command === "validate") {
+  runNode(options.root, "validate-config.mjs");
 } else if (options.command === "doctor") {
   runNode(options.root, "ensure-runtime.mjs");
 } else if (options.command === "e2e") {
-  runNode(options.root, "quality-gate.mjs", ["--suite", "full", ...options.passthrough]);
+  runNode(options.root, "quality-gate.mjs", ["--suite", options.suite, ...options.passthrough]);
+} else if (options.command === "api") {
+  runNode(options.root, "quality-gate.mjs", ["--suite", "api", ...options.passthrough]);
 } else if (options.command === "load") {
-  runNode(options.root, "load-test.mjs", ["--profile", options.profile]);
+  const args = ["--profile", options.profile];
+  if (options.baseUrl) args.push("--base-url", options.baseUrl);
+  if (options.concurrency) args.push("--concurrency", String(options.concurrency));
+  if (options.duration) args.push("--duration", String(options.duration));
+  if (options.allowRemote) args.push("--allow-remote");
+  runNode(options.root, "load-test.mjs", args);
 } else if (options.command === "app") {
-  runNode(options.root, "app-test.mjs");
+  runNode(options.root, "app-test.mjs", options.target ? ["--target", options.target] : []);
 } else if (options.command === "gate") {
-  runNode(options.root, "quality-gate.mjs");
+  runNode(options.root, "quality-gate.mjs", ["--suite", options.suite]);
 } else if (options.command === "system") {
-  runNode(options.root, "quality-system.mjs");
+  runNode(options.root, "quality-system.mjs", options.failFast ? ["--fail-fast"] : []);
 } else if (options.command === "summary") {
   runNode(options.root, "print-summary.mjs");
 } else {
